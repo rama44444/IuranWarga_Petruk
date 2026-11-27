@@ -2,7 +2,8 @@
 # File ini isinya tampilan aplikasi (GUI) pakai tkinter.
 # Class AplikasiIuran cuma ngurus tampilan, semua pengolahan data
 # diserahkan ke IuranService (di services.py).
-# Isi: tabel, pencarian, pengurutan, serta form tambah/ubah/hapus data.
+# Isi: kartu ringkasan, tabel, pencarian, pengurutan, serta form tambah/ubah/hapus.
+# Gaya tampilan: minimalis (warna terang, tombol datar, tabel bergaris tipis).
 
 import tkinter as tk
 from datetime import datetime
@@ -10,6 +11,32 @@ from tkinter import ttk, messagebox
 
 from app.services import KOLOM_VALID
 from app.validasi import JENIS_VALID, STATUS_VALID
+
+# ---------------------------------------------------------
+# Pengaturan tampilan (warna & font dikumpulkan di sini,
+# jadi kalau mau ganti tema cukup ubah bagian ini saja)
+# ---------------------------------------------------------
+WARNA = {
+    "latar": "#F4F6FA",        # warna latar jendela
+    "putih": "#FFFFFF",        # latar kartu, tabel, kotak isian
+    "teks": "#2D3436",         # teks utama
+    "teks_abu": "#7F8C8D",     # teks pelengkap
+    "garis": "#DFE3EB",        # garis tipis pembatas
+    "utama": "#4F6BED",        # biru, tombol utama
+    "utama_hover": "#3B54CC",  # biru lebih gelap waktu kursor di atas tombol
+    "hijau": "#27AE60",
+    "hijau_hover": "#1E8E4E",
+    "merah": "#E74C3C",
+    "merah_hover": "#C0392B",
+    "abu": "#E4E8F0",          # tombol netral
+    "abu_hover": "#D2D8E3",
+    "baris_genap": "#F8F9FC",  # warna selang-seling baris tabel
+    "pilih": "#DCE4FF",        # warna baris yang dipilih
+}
+FONT = ("Segoe UI", 10)
+FONT_TEBAL = ("Segoe UI", 10, "bold")
+FONT_JUDUL = ("Segoe UI", 18, "bold")
+FONT_ANGKA = ("Segoe UI", 16, "bold")
 
 # judul kolom yang tampil di tabel
 JUDUL_KOLOM = {
@@ -23,13 +50,40 @@ JUDUL_KOLOM = {
 }
 
 # lebar tiap kolom (pixel)
-LEBAR_KOLOM = {"id": 70, "nama": 200, "blok": 70, "jenis": 120,
-               "nominal": 110, "bulan": 90, "status": 80}
+LEBAR_KOLOM = {"id": 70, "nama": 220, "blok": 80, "jenis": 130,
+               "nominal": 120, "bulan": 100, "status": 90}
 
 
 def format_rupiah(angka):
     """Ubah angka jadi tulisan rupiah. Contoh: 50000 -> Rp50.000"""
     return "Rp" + format(angka, ",").replace(",", ".")
+
+
+def buat_tombol(induk, teks, warna, hover, perintah, lebar=12):
+    """Bikin tombol datar (tanpa garis tepi) yang berubah warna saat kursor di atasnya.
+
+    Args:
+        warna (str): warna tombol biasa
+        hover (str): warna tombol waktu kursor di atasnya
+        perintah: fungsi yang dijalankan waktu tombol diklik
+    """
+    teks_warna = WARNA["teks"] if warna == WARNA["abu"] else "white"
+    tombol = tk.Button(induk, text=teks, command=perintah, width=lebar,
+                       bg=warna, fg=teks_warna, activebackground=hover,
+                       activeforeground=teks_warna, font=FONT_TEBAL,
+                       relief="flat", bd=0, pady=6, cursor="hand2")
+    # ganti warna waktu kursor masuk / keluar dari tombol
+    tombol.bind("<Enter>", lambda event: tombol.config(bg=hover))
+    tombol.bind("<Leave>", lambda event: tombol.config(bg=warna))
+    return tombol
+
+
+def buat_entry(induk, variabel, lebar=25):
+    """Bikin kotak isian datar dengan garis tipis (garis jadi biru waktu diklik)."""
+    return tk.Entry(induk, textvariable=variabel, width=lebar, font=FONT,
+                    relief="flat", bg=WARNA["putih"], fg=WARNA["teks"],
+                    highlightthickness=1, highlightbackground=WARNA["garis"],
+                    highlightcolor=WARNA["utama"], insertbackground=WARNA["teks"])
 
 
 class AplikasiIuran(tk.Tk):
@@ -48,77 +102,133 @@ class AplikasiIuran(tk.Tk):
         self.urut_naik = True
 
         self.title("Aplikasi Iuran Warga")
-        self.geometry("780x480")
-        self.minsize(700, 400)
+        self.geometry("1000x600")
+        self.minsize(860, 480)
+        self.configure(bg=WARNA["latar"])
+
+        self.atur_gaya()
 
         # susun tampilan dari atas ke bawah
         self.buat_judul()
-        self.buat_pencarian()
-        self.buat_tombol()
+        self.buat_ringkasan()
+        self.buat_toolbar()
+        self.buat_status_bar()  # dipasang sebelum tabel biar tidak tertutup
         self.buat_tabel()
-        self.buat_status_bar()
         self.tampilkan_data()
 
     # ---------------------------------------------------------
     # Membuat komponen tampilan
     # ---------------------------------------------------------
+    def atur_gaya(self):
+        """Atur tampilan komponen ttk (tabel, dropdown, scrollbar)."""
+        gaya = ttk.Style(self)
+        gaya.theme_use("clam")  # tema dasar yang gampang diubah warnanya
+
+        # tabel: baris agak tinggi, tanpa garis tepi
+        gaya.configure("Treeview", background=WARNA["putih"],
+                       fieldbackground=WARNA["putih"], foreground=WARNA["teks"],
+                       rowheight=32, borderwidth=0, font=FONT)
+        # judul kolom: datar, huruf tebal
+        gaya.configure("Treeview.Heading", background=WARNA["latar"],
+                       foreground=WARNA["teks"], font=FONT_TEBAL,
+                       relief="flat", padding=(8, 8))
+        gaya.map("Treeview.Heading", background=[("active", WARNA["abu"])])
+        # warna baris yang dipilih
+        gaya.map("Treeview", background=[("selected", WARNA["pilih"])],
+                 foreground=[("selected", WARNA["teks"])])
+
+        # dropdown dan scrollbar dibuat senada
+        gaya.configure("TCombobox", fieldbackground=WARNA["putih"],
+                       background=WARNA["putih"], bordercolor=WARNA["garis"],
+                       padding=4)
+        gaya.map("TCombobox", fieldbackground=[("readonly", WARNA["putih"])],
+                 selectbackground=[("readonly", WARNA["putih"])],
+                 selectforeground=[("readonly", WARNA["teks"])])
+        gaya.configure("Vertical.TScrollbar", background=WARNA["abu"],
+                       troughcolor=WARNA["latar"], bordercolor=WARNA["latar"],
+                       arrowsize=12)
+
     def buat_judul(self):
         """Bagian judul di paling atas."""
-        label = tk.Label(self, text="DATA IURAN WARGA RT",
-                         font=("Arial", 16, "bold"), pady=8)
-        label.pack(fill="x")
-
-    def buat_pencarian(self):
-        """Bagian kotak pencarian + pilihan kolom + tombol."""
-        frame = tk.Frame(self, padx=10, pady=5)
+        frame = tk.Frame(self, bg=WARNA["latar"], padx=24, pady=16)
         frame.pack(fill="x")
+        tk.Label(frame, text="Iuran Warga RT", font=FONT_JUDUL,
+                 bg=WARNA["latar"], fg=WARNA["teks"]).pack(anchor="w")
+        tk.Label(frame, text="Kelola data iuran kebersihan, keamanan, kas, dan sosial",
+                 font=FONT, bg=WARNA["latar"],
+                 fg=WARNA["teks_abu"]).pack(anchor="w")
 
-        tk.Label(frame, text="Cari:").pack(side="left")
+    def buat_kartu(self, induk, judul, warna_angka):
+        """Bikin satu kartu ringkasan (judul kecil + angka besar).
+        Return StringVar buat isi angkanya, biar bisa diganti nanti."""
+        kartu = tk.Frame(induk, bg=WARNA["putih"], padx=16, pady=10,
+                         highlightthickness=1, highlightbackground=WARNA["garis"])
+        kartu.pack(side="left", fill="x", expand=True, padx=(0, 12))
+        tk.Label(kartu, text=judul, font=FONT, bg=WARNA["putih"],
+                 fg=WARNA["teks_abu"]).pack(anchor="w")
+        nilai = tk.StringVar(value="-")
+        tk.Label(kartu, textvariable=nilai, font=FONT_ANGKA, bg=WARNA["putih"],
+                 fg=warna_angka).pack(anchor="w")
+        return nilai
 
+    def buat_ringkasan(self):
+        """Tiga kartu di atas tabel: jumlah data, total sudah bayar, total belum bayar."""
+        frame = tk.Frame(self, bg=WARNA["latar"], padx=24, pady=4)
+        frame.pack(fill="x")
+        self.var_jumlah = self.buat_kartu(frame, "Jumlah Data", WARNA["teks"])
+        self.var_lunas = self.buat_kartu(frame, "Sudah Bayar", WARNA["hijau"])
+        self.var_belum = self.buat_kartu(frame, "Belum Bayar", WARNA["merah"])
+
+    def buat_toolbar(self):
+        """Baris di atas tabel: pencarian di kiri, tombol aksi di kanan."""
+        frame = tk.Frame(self, bg=WARNA["latar"], padx=24, pady=10)
+        frame.pack(fill="x")
+        self.buat_pencarian(frame)
+        self.buat_tombol(frame)
+
+    def buat_pencarian(self, frame):
+        """Kotak pencarian + pilihan kolom + tombol Cari/Reset."""
         self.var_cari = tk.StringVar()
-        self.entry_cari = tk.Entry(frame, textvariable=self.var_cari, width=25)
-        self.entry_cari.pack(side="left", padx=5)
+        self.entry_cari = buat_entry(frame, self.var_cari, lebar=24)
+        self.entry_cari.pack(side="left", ipady=5)
         # tekan Enter di kotak pencarian = langsung cari
         self.entry_cari.bind("<Return>", lambda event: self.proses_cari())
-
-        tk.Label(frame, text="di kolom:").pack(side="left")
 
         self.var_kolom = tk.StringVar(value="Semua")
         pilihan = ["Semua"] + [JUDUL_KOLOM[k] for k in KOLOM_VALID]
         combo = ttk.Combobox(frame, textvariable=self.var_kolom,
                              values=pilihan, width=12, state="readonly")
-        combo.pack(side="left", padx=5)
+        combo.pack(side="left", padx=8)
 
-        tk.Button(frame, text="Cari", width=8,
-                  command=self.proses_cari).pack(side="left", padx=2)
-        tk.Button(frame, text="Reset", width=8,
-                  command=self.reset_pencarian).pack(side="left", padx=2)
+        buat_tombol(frame, "Cari", WARNA["utama"], WARNA["utama_hover"],
+                    self.proses_cari, lebar=8).pack(side="left")
+        buat_tombol(frame, "Reset", WARNA["abu"], WARNA["abu_hover"],
+                    self.reset_pencarian, lebar=8).pack(side="left", padx=6)
 
-    def buat_tombol(self):
-        """Baris tombol Tambah / Ubah / Hapus."""
-        frame = tk.Frame(self, padx=10, pady=3)
-        frame.pack(fill="x")
-
-        tk.Button(frame, text="+ Tambah Data", width=14, bg="#27ae60",
-                  fg="white", command=self.tambah_data).pack(side="left", padx=2)
-        tk.Button(frame, text="Ubah Data", width=14,
-                  command=self.ubah_data).pack(side="left", padx=2)
-        tk.Button(frame, text="Hapus Data", width=14, bg="#c0392b",
-                  fg="white", command=self.hapus_data).pack(side="left", padx=2)
+    def buat_tombol(self, frame):
+        """Tombol Tambah / Ubah / Hapus (di sisi kanan toolbar)."""
+        # side="right" jadi urutan pack dibalik: Hapus paling kanan
+        buat_tombol(frame, "Hapus", WARNA["merah"], WARNA["merah_hover"],
+                    self.hapus_data, lebar=9).pack(side="right")
+        buat_tombol(frame, "Ubah", WARNA["abu"], WARNA["abu_hover"],
+                    self.ubah_data, lebar=9).pack(side="right", padx=6)
+        buat_tombol(frame, "+ Tambah", WARNA["hijau"], WARNA["hijau_hover"],
+                    self.tambah_data, lebar=10).pack(side="right")
 
     def buat_tabel(self):
         """Bagian tabel (Treeview) + scrollbar."""
-        frame = tk.Frame(self, padx=10, pady=5)
-        frame.pack(fill="both", expand=True)
+        frame = tk.Frame(self, bg=WARNA["putih"], padx=1, pady=1,
+                         highlightthickness=1, highlightbackground=WARNA["garis"])
+        frame.pack(fill="both", expand=True, padx=24)
 
         self.tabel = ttk.Treeview(frame, columns=KOLOM_VALID,
                                   show="headings", selectmode="browse")
 
         # atur tiap kolom: judul, lebar, dan perintah kalau judul diklik
         for kolom in KOLOM_VALID:
-            self.tabel.heading(kolom, text=JUDUL_KOLOM[kolom],
-                               command=lambda k=kolom: self.urut_kolom(k))
             rata = "e" if kolom == "nominal" else "w"  # nominal rata kanan
+            self.tabel.heading(kolom, text=JUDUL_KOLOM[kolom], anchor=rata,
+                               command=lambda k=kolom: self.urut_kolom(k))
             self.tabel.column(kolom, width=LEBAR_KOLOM[kolom], anchor=rata)
 
         scroll = ttk.Scrollbar(frame, orient="vertical",
@@ -127,17 +237,18 @@ class AplikasiIuran(tk.Tk):
         self.tabel.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
 
-        # warna beda buat baris yang belum bayar
-        self.tabel.tag_configure("belum", foreground="#c0392b")
+        # baris selang-seling biar gampang dibaca, yang belum bayar warna merah
+        self.tabel.tag_configure("genap", background=WARNA["baris_genap"])
+        self.tabel.tag_configure("belum", foreground=WARNA["merah"])
         # klik 2x pada baris = buka form ubah
         self.tabel.bind("<Double-1>", lambda event: self.ubah_data())
 
     def buat_status_bar(self):
-        """Bagian bawah: jumlah data dan total uang."""
+        """Tulisan kecil di bawah tabel: berapa data yang lagi tampil."""
         self.var_status = tk.StringVar()
-        label = tk.Label(self, textvariable=self.var_status, anchor="w",
-                         relief="sunken", padx=8, pady=3)
-        label.pack(fill="x", side="bottom")
+        tk.Label(self, textvariable=self.var_status, anchor="w", font=FONT,
+                 bg=WARNA["latar"], fg=WARNA["teks_abu"],
+                 padx=24, pady=8).pack(fill="x", side="bottom")
 
     # ---------------------------------------------------------
     # Menampilkan data ke tabel
@@ -171,10 +282,15 @@ class AplikasiIuran(tk.Tk):
             self.tabel.delete(item)
 
         data = self.ambil_data_tampil()
-        for d in data:
+        for nomor, d in enumerate(data):
             nilai = [d[k] for k in KOLOM_VALID]
             nilai[KOLOM_VALID.index("nominal")] = format_rupiah(d["nominal"])
-            tag = ("belum",) if d["status"] == "Belum" else ()
+
+            tag = []
+            if nomor % 2 == 1:
+                tag.append("genap")  # baris selang-seling
+            if d["status"] == "Belum":
+                tag.append("belum")
             self.tabel.insert("", "end", iid=d["id"], values=nilai, tags=tag)
 
         self.perbarui_judul_kolom()
@@ -189,12 +305,14 @@ class AplikasiIuran(tk.Tk):
             self.tabel.heading(kolom, text=judul)
 
     def perbarui_status_bar(self, jumlah_tampil):
-        """Isi tulisan di bagian bawah."""
+        """Isi angka di kartu ringkasan dan tulisan di bawah tabel."""
         r = self.service.ringkasan()
-        self.var_status.set(
-            "Tampil " + str(jumlah_tampil) + " dari " + str(r["jumlah_data"])
-            + " data   |   Sudah bayar: " + format_rupiah(r["total_lunas"])
-            + "   |   Belum bayar: " + format_rupiah(r["total_belum"]))
+        self.var_jumlah.set(str(r["jumlah_data"]) + " warga")
+        self.var_lunas.set(format_rupiah(r["total_lunas"]))
+        self.var_belum.set(format_rupiah(r["total_belum"]))
+        self.var_status.set("Menampilkan " + str(jumlah_tampil) + " dari "
+                            + str(r["jumlah_data"]) + " data  •  "
+                            "klik judul kolom untuk mengurutkan, klik 2x baris untuk mengubah")
 
     # ---------------------------------------------------------
     # Aksi tombol
@@ -276,7 +394,6 @@ class AplikasiIuran(tk.Tk):
                 str(len(rusak)) + " baris di file CSV rusak dan dilewati.")
 
 
-
 class FormIuran(tk.Toplevel):
     """Jendela form buat tambah atau ubah data iuran.
 
@@ -292,17 +409,31 @@ class FormIuran(tk.Toplevel):
         self.mode_ubah = data_lama is not None
 
         self.title("Ubah Data Iuran" if self.mode_ubah else "Tambah Data Iuran")
+        self.configure(bg=WARNA["putih"])
         self.resizable(False, False)
         self.transient(induk)  # form selalu di atas jendela utama
         self.grab_set()        # jendela utama dikunci selama form terbuka
 
         self.buat_isian(id_baru)
         self.buat_tombol()
+        self.letakkan_di_tengah(induk)
+
+    def letakkan_di_tengah(self, induk):
+        """Taruh form tepat di tengah jendela utama."""
+        self.update_idletasks()
+        x = induk.winfo_x() + (induk.winfo_width() - self.winfo_width()) // 2
+        y = induk.winfo_y() + (induk.winfo_height() - self.winfo_height()) // 2
+        self.geometry("+" + str(x) + "+" + str(y))
 
     def buat_isian(self, id_baru):
         """Bikin semua kotak isian (label + entry/combobox)."""
-        frame = tk.Frame(self, padx=15, pady=10)
+        frame = tk.Frame(self, bg=WARNA["putih"], padx=24, pady=18)
         frame.pack()
+
+        judul = "Ubah Data" if self.mode_ubah else "Tambah Data Baru"
+        tk.Label(frame, text=judul, font=("Segoe UI", 14, "bold"),
+                 bg=WARNA["putih"], fg=WARNA["teks"]).grid(
+                     row=0, column=0, columnspan=2, sticky="w", pady=(0, 10))
 
         # nilai awal tiap kolom
         if self.mode_ubah:
@@ -313,33 +444,36 @@ class FormIuran(tk.Toplevel):
                     "status": "Belum"}
 
         self.isian = {}  # menyimpan variabel tiap kolom
-        for baris, kolom in enumerate(KOLOM_VALID):
-            tk.Label(frame, text=JUDUL_KOLOM[kolom] + ":",
-                     anchor="w", width=12).grid(row=baris, column=0, pady=3)
+        for baris, kolom in enumerate(KOLOM_VALID, start=1):
+            tk.Label(frame, text=JUDUL_KOLOM[kolom], anchor="w", width=12,
+                     font=FONT, bg=WARNA["putih"],
+                     fg=WARNA["teks_abu"]).grid(row=baris, column=0, pady=5)
 
             var = tk.StringVar(value=str(awal[kolom]))
             self.isian[kolom] = var
 
             if kolom == "jenis":
                 widget = ttk.Combobox(frame, textvariable=var, values=JENIS_VALID,
-                                      state="readonly", width=22)
+                                      state="readonly", width=24)
             elif kolom == "status":
                 widget = ttk.Combobox(frame, textvariable=var, values=STATUS_VALID,
-                                      state="readonly", width=22)
+                                      state="readonly", width=24)
             else:
-                widget = tk.Entry(frame, textvariable=var, width=25)
+                widget = buat_entry(frame, var, lebar=27)
                 if kolom == "id" and self.mode_ubah:
-                    widget.config(state="disabled")  # ID tidak boleh diubah
-            widget.grid(row=baris, column=1, pady=3)
+                    # ID dikunci (abu-abu) karena tidak boleh diubah
+                    widget.config(state="disabled", disabledbackground=WARNA["latar"],
+                                  disabledforeground=WARNA["teks_abu"])
+            widget.grid(row=baris, column=1, pady=5, ipady=3)
 
     def buat_tombol(self):
         """Tombol Simpan dan Batal."""
-        frame = tk.Frame(self, pady=10)
-        frame.pack()
-        tk.Button(frame, text="Simpan", width=10, bg="#27ae60", fg="white",
-                  command=self.simpan).pack(side="left", padx=5)
-        tk.Button(frame, text="Batal", width=10,
-                  command=self.destroy).pack(side="left", padx=5)
+        frame = tk.Frame(self, bg=WARNA["putih"], pady=4)
+        frame.pack(pady=(0, 14))
+        buat_tombol(frame, "Simpan", WARNA["utama"], WARNA["utama_hover"],
+                    self.simpan, lebar=12).pack(side="left", padx=5)
+        buat_tombol(frame, "Batal", WARNA["abu"], WARNA["abu_hover"],
+                    self.destroy, lebar=12).pack(side="left", padx=5)
 
     def simpan(self):
         """Ambil isi form lalu kirim ke service.
