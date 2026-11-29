@@ -1,7 +1,7 @@
 ## Identitas
-- Nama  : (isi nama lengkap)
-- NPM   : (isi NPM)
-- Kelas : (isi kelas)
+- Nama  : Ramadian Pasesa
+- NPM   : 2517052034
+- Kelas : SIF-A
 
 # Aplikasi Iuran Warga
 Aplikasi Python untuk mengelola data iuran warga RT, dengan fitur pencarian, pengurutan, dan penyimpanan data ke CSV.
